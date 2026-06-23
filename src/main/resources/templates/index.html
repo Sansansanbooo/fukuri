@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+	
+	<!-- webサイト上部に表示される名称 -->
+    <title>🎀複利シミュレーション🎀</title>
+	
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+	<!-- ✅ 入力欄をすべてピンクにする -->
+	   <style>
+	     .form-control,
+	     .form-select {
+	       border: 2px solid rgb(255, 128, 255) !important;
+	       border-radius: 6px;
+	     }
+	     /* フォーカス時もピンク */
+	     .form-control:focus,
+	     .form-select:focus {
+	       border-color: rgb(255, 128, 255);
+	       box-shadow: 0 0 0 0.15rem 		   #f06292;
+	     }
+	   </style>
+   
+</head>
+<body>
+	
+<div class="container mt-5">
+   
+   <h1 class="text-center mb-4">🎀複利シミュレーション🎀</h1>
+  
+  <form id="calcForm" action="/calculate" method="post">
+	
+	
+<!--投資方法選択-->
+		<div class="mb-3">
+	 	 <label class="form-label">投資方法（一括投資 or 積立投資）</label>
+	 	 <select class="form-select" name="investmentType"  id="investmentType" >
+		<option value="" disabled selected hidden>選択してください</option>
+		  <option value="lump">一括投資</option>
+	    <option value="monthly">積立投資</option>	
+	 	</select>
+
+	  <small id="investmentTypeHelp" class="text-danger d-none">
+	    投資方法を選択してください
+	  </small>
+
+	</div>
+
+	
+<!--一括の場合-->
+		<div class="mb-3" id="lumpArea">
+            <label class="form-label">一括投資額（円）</label>
+            <input 
+			class="form-control" 
+			type="number" 
+			name="principal" 
+			id="principalInput"
+			min="0"
+			>
+			<small id="principalHelp" class="text-danger d-none">
+			    一括投資額は 1 円以上を入力してください
+			  </small>
+        </div>
+		
+		
+<!--積立の場合-->
+			<div class="mb-3" id="monthlyArea" style="display:none;">
+			  <label class="form-label">毎月の積立額（円）</label>
+			  <input 
+			  class="form-control" 
+			  type="number" 
+			  name="monthlyAmount" 
+			  id="monthlyInput"
+			  min="0"
+			  >
+			  <small id="monthlyHelp" class="text-danger d-none">
+			      毎月の積立額は 1 円以上を入力してください
+			    </small>
+			</div>
+
+<!--投資対象の選択-->
+			<div class="mb-3">
+			  <label class="form-label">
+				投資対象
+			  </label>
+			  <select class="form-select" id="fundType" name="fundType" onchange="setDefaultRate()">
+			    <option value="" selected disabled hidden>選択してください</option>
+			    <option value="allcountry">オルカン（全世界株式）</option>
+			    <option value="sp500">S&amp;P500（全米株式）</option>
+				<option value="other">その他</option> 
+			 </select>
+
+			 <small id="fundTypeHelp" class="text-danger d-none">
+			   投資対象を選択してください
+			 </small>
+			</div>
+
+			
+<!--想定リターン（年率）（％）-->
+			<div class="mb-3">
+			  <label class="form-label">
+				想定リターン（年率）（％）
+			    <span
+			      class="ms-1 text-muted"
+			      data-bs-toggle="tooltip"
+			      title="参考：過去の長期平均データを基にした目安です。将来の運用成果を保証するものではありません。"
+			      style="cursor: pointer;"
+			    >
+			      ⓘ
+			    </span>
+			  </label>
+
+			  <input
+			  type="number"
+			   class="form-control"
+			   name="rate"
+			   id="rate"
+			   step="0.1"
+			   min="0.1"
+			  >
+				 <small id="rateHelp" class="text-danger d-none">
+				   年率は 0.1% 以上 20% 以下で入力してください。
+				 </small>
+				</div>
+
+	
+<!--積立期間 -->
+		<div class="mb-3"id="accumulationArea">
+		  <label class="form-label">積立期間（年）</label>
+		  <input 
+		  class="form-control"
+		  type="number"
+		  name="accumulationYears"
+		  id="accumulationInput"
+		  min="0"
+				   >
+				   <small id="accumulationHelp" class="text-danger d-none">
+				     積立期間は 1 年以上を指定してください
+				   </small>
+		</div>
+
+		
+<!-- 運用期間 -->
+		<div class="mb-3">
+		  <label class="form-label" id="holdYearsLabel">
+		    運用期間（年）
+		  </label>
+		  <input class="form-control" 
+		  type="number" 
+		  name="holdYears"
+		  id="holdYearsInput"
+		  min="0"
+		    >
+		    <small id="holdYearsHelp" class="text-danger d-none">
+		      運用期間は 1 年以上を指定してください
+		    </small>
+		</div>
+
+				
+<!-- 複利回数 -->
+        <div class="mb-3">
+            <label class="form-label">複利回数</label>
+            <select class="form-select" name="times">
+                <option value="1">年1回</option>
+                <option value="12">月1回</option>
+            </select>
+        </div>
+
+<!-- 計算するボタン -->
+		<button type="submit"
+		        class="btn w-100"
+		        style="background-color: 				#f06292
+; color: white;">
+		    計算する
+		</button>
+
+		
+<!-- 初期画面設定完了 -->
+		    </form>
+		</div>
+
+				
+<!--切り替え用 JavaScript-->		
+		<script>
+
+			const select = document.getElementById("investmentType");
+			const lump = document.getElementById("lumpArea");
+			const monthly = document.getElementById("monthlyArea");
+			const accumulation = document.getElementById("accumulationArea");
+			const principalInput = document.getElementById("principalInput");
+			const principalHelp = document.getElementById("principalHelp");
+			const monthlyInput = document.getElementById("monthlyInput");
+			const monthlyHelp = document.getElementById("monthlyHelp");
+			const accumulationInput = document.getElementById("accumulationInput");
+			const accumulationHelp = document.getElementById("accumulationHelp");
+			const rateInput = document.getElementById("rate");
+			const rateHelp  = document.getElementById("rateHelp");
+			const holdYearsInput = document.getElementById("holdYearsInput"); 
+			const holdYearsLabel = document.getElementById("holdYearsLabel");
+			const holdYearsHelp = document.getElementById("holdYearsHelp");
+				
+				
+// 一括投資額が０ならエラー
+				 principalInput.addEventListener("input", () => {
+				   principalHelp.classList.toggle("d-none", Number(principalInput.value) !== 0);
+				 });
+//積立額が0ならエラー
+				 monthlyInput.addEventListener("input", () => {
+				   monthlyHelp.classList.toggle("d-none", Number(monthlyInput.value) !== 0);
+				 });
+//積立金額が0ならエラー
+				 accumulationInput.addEventListener("input", () => {
+				   accumulationHelp.classList.toggle("d-none", Number(accumulationInput.value) !== 0);
+				 });
+
+//運用期間は積立なら0でもＯＫ
+				 holdYearsInput.addEventListener("input", () => {
+				   if (select.value === "lump") {
+				     holdYearsHelp.classList.toggle("d-none", Number(holdYearsInput.value) > 0);
+				   } else {
+				     holdYearsHelp.classList.add("d-none");
+				   }
+				 });
+
+				 
+//投資方法が選択されたら下のupdateFormを実装
+				 select.addEventListener("change", updateForm);
+				 updateForm();
+
+//一括か積立かで投資額や運用期間のの表示画面を変える
+				 function updateForm() {
+				   lump.style.display = "none";
+				   monthly.style.display = "none";
+				   accumulation.style.display = "none";
+
+				   //エラーリセット
+				   holdYearsHelp.classList.add("d-none");
+					//一括投資
+				   if (select.value === "lump") {
+				     lump.style.display = "block";
+				     holdYearsLabel.textContent = "運用期間（年）";
+
+				     // ✅ 表示可能にする（チェックで出る）
+				     holdYearsHelp.style.display = "inline";
+				   }
+					//積立
+				   if (select.value === "monthly") {
+				     monthly.style.display = "block";
+				     accumulation.style.display = "block";
+				     holdYearsLabel.textContent = "積立期間終了後の運用期間（年）";
+				    
+					  // ✅ 完全非表示
+				     holdYearsHelp.style.display = "none";
+				   }
+				 }
+					
+	// 投資対象を選択すると年率が自動入力
+						   function setDefaultRate() {
+						      const fund = document.getElementById("fundType").value;
+						      const rateInput = document.getElementById("rate");
+						      const rateHelp = document.getElementById("rateHelp");
+
+						      if (fund === "allcountry") {
+						        rateInput.value = 5.0;
+						        rateHelp.classList.add("d-none");
+						      } else if (fund === "sp500") {
+						        rateInput.value = 6.0;
+						        rateHelp.classList.add("d-none");
+						      } else {
+						        rateInput.value = "";
+						      }
+						    }
+							
+							
+	//年利が0.1以上20以下で入力されているかチェック
+							rateInput.addEventListener("input", () => {
+							  const value = Number(rateInput.value);
+
+							  if (value === 0 || value > 20) {
+							    rateHelp.classList.remove("d-none");
+							  } else {
+							    rateHelp.classList.add("d-none");
+							  }
+							});
+
+							const form = document.getElementById("calcForm");
+							const investmentTypeHelp = document.getElementById("investmentTypeHelp");
+							const fundTypeHelp = document.getElementById("fundTypeHelp");
+
+	//SUBMIT!!!!
+							form.addEventListener("submit", (e) => {
+							  let hasError = false;
+
+						
+							  // 投資方法（最優先）
+							  if (!select.value) {
+							    investmentTypeHelp.classList.remove("d-none");
+							    hasError = true;
+							  } else {
+							    investmentTypeHelp.classList.add("d-none");
+							  }
+
+							  // 投資対象
+							  if (!document.getElementById("fundType").value) {
+							    fundTypeHelp.classList.remove("d-none");
+							    hasError = true;
+							  } else {
+							    fundTypeHelp.classList.add("d-none");
+							  }
+
+							  // 一括金額の確認
+							   if (select.value === "lump") {
+							    if (Number(principalInput.value) <= 0) {
+							      principalHelp.classList.remove("d-none");
+							      hasError = true;
+							    }
+							  }
+
+							  //積立金額の確認
+							  if (select.value === "monthly") {
+							    if (Number(monthlyInput.value) <= 0) {
+							      monthlyHelp.classList.remove("d-none");
+							      hasError = true;
+							    }
+							    if (Number(accumulationInput.value) <= 0) {
+							      accumulationHelp.classList.remove("d-none");
+							      hasError = true;
+							    }
+							  }
+
+							  // 年率
+							  const r = Number(rateInput.value);
+							  if (r <= 0 || r > 20) {
+							    rateHelp.classList.remove("d-none");
+							    hasError = true;
+							  }
+
+							  //運用期間チェック（追加）
+
+							  if (select.value === "lump" && Number(holdYearsInput.value) <= 0) {
+							    holdYearsHelp.classList.remove("d-none");
+							    hasError = true;
+							  } else {
+							    holdYearsHelp.classList.add("d-none");
+							  }
+
+// ✅ エラーがあれば計算ページに移動しない
+							   if (hasError) {
+							     e.preventDefault();
+							   }
+})
+
+			  </script>
+
+</body>
+</html>

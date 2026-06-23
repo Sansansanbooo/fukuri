@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+	
+<meta charset="UTF-8">
+
+<!-- webサイト上部に表示される名称 -->
+<title>資産結果</title>
+
+</head>
+
+<body>
+	    <h1>【📈シミュレーション結果】</h1>
+		
+		<h2>
+		  <span th:text="${yearsLabel}"></span>
+		  のあなたの資産は
+		  <span style="color:rgb(255, 0, 128); font-weight:bold;">
+		    <span th:text="${result}"></span>
+		  </span>
+		  です
+		</h2>
+
+		<h3>
+		  元本
+		  <span style="color:rgb(255, 0, 128);">
+		    <span th:text="${principal}"></span>
+		  </span>
+		  に対して
+		  <span style="color:rgb(255, 0, 128); font-weight:bold;">
+		    <span th:text="${increase}"></span>
+		  </span>
+		  増えました
+		</h3>
+		
+		<!-- <br>を空ける -->
+	
+		<hr style="border:0; border-top:2px solid rgb(255, 128, 255);">
+		
+<!--　一括投資の場合 -->
+		<div th:if="${displayType == 'lump'}">
+	
+		  <h3>入力内容</h3>
+<ul>
+		  <li>投資方法：一括投資</li>
+		  <li>一括投資額：<span th:text="${principal}"></span></li>
+		  <li>投資対象：<span th:text="${fundLabel}"></span></li>
+		  <li>想定リターン（年率）：<span th:text="${rate}"></span></li>
+		  	  <li th:if="${accumulationYears != '0 年'}">
+		  	    積立期間：<span th:text="${accumulationYears}"></span>
+		  	  </li>
+		  	  <li>運用期間：<span th:text="${holdYears}"></span></li>
+		  	  <li>複利回数：<span th:text="${times}"></span></li>
+</ul>
+		  </div>
+		
+
+<!--　積立投資の場合 -->
+		<div th:if="${displayType == 'monthly'}">
+			
+		  <h3>入力内容</h3>
+<ul>
+		  <li>投資方法：積み立て投資</li>
+		  <li>積立期間：<span th:text="${accumulationYears}"></span></li>
+		  <li>毎月の積立額：<span th:text="${monthlyAmount}"></span></li>
+		  <li>積立総額：<span th:text="${totalAmount}"></span></li>
+		  <li>投資対象：<span th:text="${fundLabel}"></span></li>
+		   <li>想定リターン（年率）：<span th:text="${rate}"></span></li>
+		  <li>積立期間終了後の運用期間：<span th:text="${holdYears}"></span></li>
+		   <li>複利回数：<span th:text="${times}"></span></li>
+		</ul>
+	   </div>
+
+		<hr style="border:0; border-top:2px solid rgb(255, 128, 255);">
+<!--　グラフ -->
+		  <h3 class="mt-4">資産推移グラフ</h3>
+		  <canvas id="assetChart"></canvas>
+
+		  <!-- ✅ Chart.js読み込み -->
+		  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+		  <script th:inline="javascript">
+	//データ（Controllerから
+
+	const labels = [[${chartLabels}]];
+	const principalData = [[${chartPrincipal}]];
+	const gainData = [[${chartGain}]];
+
+　　//ページ全体と同じフォント・色に統一
+				      Chart.defaults.font.family =
+				        'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+				      Chart.defaults.font.size = 14;
+				      Chart.defaults.color = '#212529'; // Bootstrapの本文色（ほぼ黒）
+		   
+	 //グラフ設定
+		    const chartCommonOptions = {
+		      responsive: true,
+			  interaction: {
+			        mode: 'index',   // 年数（X軸）基準
+			        intersect: false // 線に正確に当てなくてもOK
+			      },
+		      scales: {
+		        x: {
+		          stacked: true,
+		          ticks: { font: { size: 12 } }
+		        },
+		        y: {
+		          stacked: true,
+		          beginAtZero: true,
+		          ticks: {
+		            callback: v => v.toLocaleString() + ' 円',
+		            font: { size: 12 }
+		          }
+		        }
+				},
+				   plugins: {
+				     legend: {
+				       position: 'top',
+				       labels: { font: { size: 12 } }
+				     },
+
+					 tooltip: {
+					         callbacks: {
+					           // 上段（年数）
+					           title: (context) => {
+					             return context[0].label;
+					           },
+
+					           // 中身（元本・運用収益・合計）
+					           label: (context) => {
+					             const label = context.dataset.label;
+					             const value = context.parsed.y;
+
+					             return `${label}: ${value.toLocaleString()} 円`;
+					           },
+
+							   //フッターに「合計」を表示
+							            footer: (context) => {
+							              let total = 0;
+							              context.forEach(item => {
+							                total += item.parsed.y;
+							              });
+							              return `合計: ${total.toLocaleString()} 円`;
+							            }
+							          }
+							        }
+							      }
+							    };
+
+//データセット共通スタイル
+								  const baseDatasetStyle = {
+								    borderWidth: 1,
+								    tension: 0.3,
+								    fill: true,
+								    stack: 'total'
+								  };
+//グラフ生成
+		    const ctx = document.getElementById('assetChart');
+
+		    new Chart(ctx, {
+		      type: 'line',
+		      data: {
+		        labels: labels,
+		        datasets: [
+		          {
+		            label: '元本',
+		            data: principalData,
+		            ...baseDatasetStyle,
+		            backgroundColor: 'rgba(144, 202, 249, 0.8)',
+
+					borderColor: 'rgba(144, 202, 249, 1)'
+					        },
+					        {
+					          label: '運用収益',
+					          data: gainData,
+					          ...baseDatasetStyle,
+					          backgroundColor: 'rgba(255, 184, 193, 0.9)',
+					          borderColor: 'rgba(255, 184, 193, 1)'
+					        }
+					      ]
+					    },
+					    options: chartCommonOptions
+					  });
+					</script>
+					
+					<hr style="border:0; border-top:2px solid rgb(255, 128, 255);">
+<!--　年次運用収益詳細 -->
+					<h3>年次運用収益詳細</h3>
+
+<!--　ボタン追加 -->
+					<button id="toggleBtn"
+					        type="button"
+					        class="btn btn-outline-secondary btn-sm mb-2"
+					        onclick="toggleYearly()">
+					  詳細を表示
+					</button>
+
+
+					<div id="yearlySection" style="display: none;">
+					  <p class="text-muted ms-3">
+					    ※ 年数 : 元本+運用収益 ( 1年あたりの運用収益 / トータルの運用収益 )
+					  </p>
+
+
+					  <ul>
+					    <li th:each="data : ${yearlyData}" th:utext="${data}"></li>
+					  </ul>
+
+					</div>
+
+
+ <!--　積立の時だけ参考を表示 -->
+
+ <div th:if="${displayType == 'monthly'}">
+	<hr style="border:0; border-top:2px solid rgb(255, 128, 255);">
+ 				
+<!--　参考（比較） -->
+		  <h3 class="mt-4">参考（比較）</h3>
+
+ <!--金額だけに下線を追加 -->
+   <h4 style="margin:0 0 8px 0;">
+		<!-- 一括投資の場合、積立投資より最終資産が-->
+		    <span th:text="${messageBefore}"></span>
+		<!--〇円 -->
+		<span style="color:rgb(255, 0, 128);font-weight:bold;">
+		  <span th:text="${differenceAmount}"></span>
+		</span>
+        <!--多くなります -->
+			<span th:text="${messageAfter}"></span>
+		  </h4>
+		 
+		  <p>元本：<span th:text="${otherPrincipal}"></span></p>
+		  <p>最終資産：<span th:text="${otherResult}"></span></p>
+		  <p>増えた金額：<span th:text="${otherIncrease}"></span></p>
+
+		</div>
+
+ <!-- 参考の資産推移グラフ -->
+ <div th:if="${displayType == 'monthly'}">
+	<hr style="border:0; border-top:2px solid rgb(255, 128, 255);">
+		      <h4 class="mt-4">一括投資の資産推移グラフ</h4>
+		      <canvas id="assetChartLump"></canvas>
+		    </div>
+		  
+		  <script th:inline="javascript">
+		  						  const labelsLump = [[${chartLabelsLump}]];
+		  						  const principalDataLump = [[${chartPrincipalLump}]];
+		  						  const gainDataLump = [[${chartGainLump}]];
+		  						</script>
+
+								<script>
+								  const ctxLump = document.getElementById('assetChartLump');
+
+								  if (ctxLump) {
+								    new Chart(ctxLump, {
+								      type: 'line',
+								      data: {
+								        labels: labelsLump,
+								        datasets: [
+								          {
+								            label: '元本',
+								            data: principalDataLump,
+								            ...baseDatasetStyle,
+								            backgroundColor: 'rgba(144, 202, 249, 0.8)',
+
+											  borderColor: 'rgba(144, 202, 249, 1)'
+											          },
+											          {
+											            label: '運用収益',
+											            data: gainDataLump,
+											            ...baseDatasetStyle,
+											            backgroundColor: 'rgba(255, 184, 193, 0.9)',
+											            borderColor: 'rgba(255, 184, 193, 1)'
+											          }
+											        ]
+											      },
+											      options: chartCommonOptions
+											    });
+											  }
+											</script>
+		
+<!--　参考の年次運用収益詳細 -->								
+
+<div th:if="${lumpYearlyData != null}">
+	<hr style="border:0; border-top:2px solid rgb(255, 128, 255);">	
+	<h4 class="mt-4">一括投資の年次運用詳細詳細</h4>
+		  
+ 				<button id="toggleBtn"
+					　 type="button"
+			　　        class="btn btn-outline-secondary btn-sm mb-2"
+				          onclick="toggleLumpYearly()">
+						    詳細を表示
+					　 </button>
+
+
+					  <div id="lumpYearlySection" style="display: none;">
+					    <p class="text-muted">
+					      ※ 年数 : 元本+運用収益 ( 1年あたりの運用収益 / トータルの運用収益 )
+					    </p>
+
+						<ul>
+						  <li th:each="line : ${lumpYearlyData}" th:utext="${line}"></li>
+						</ul>
+
+				  </div>
+				</div>
+													
+
+						<hr style="border:0; border-top:2px solid rgb(255, 128, 255);">
+			<p class="text-muted" style="font-size: 0.9rem;">
+			  ※ 本シミュレーションは一定の利率で運用した場合の計算例です。<br>
+			  ※ 実際の投資では市場変動により元本割れが生じる可能性があります。<br>
+			  ※ 将来の運用成果を保証するものではありません。
+			</p>
+		
+
+	    <a href="/" class="btn btn-secondary">戻る</a>
+	
+	
+	<!-- 積立投資用の詳細表示/非表示ボタンの設定 -->
+		　　<script>
+		　  function toggleYearly() {
+		    const section = document.getElementById('yearlySection');
+		    const btn = document.getElementById('toggleBtn');
+
+		    if (section.style.display === 'none') {
+		      section.style.display = 'block';
+		      btn.textContent = '詳細を非表示';
+		    } else {
+		      section.style.display = 'none';
+		      btn.textContent = '詳細を表示';
+		    }
+		  }
+
+	<!-- 一括投資用の詳細表示/非表示ボタンの設定 -->
+
+		  function toggleLumpYearly() {
+		    const section = document.getElementById('lumpYearlySection');
+		    const btn = document.getElementById('toggleLumpBtn');
+
+		    if (section.style.display === 'none') {
+		      section.style.display = 'block';
+		      btn.textContent = '詳細を非表示';
+		    } else {
+		      section.style.display = 'none';
+		      btn.textContent = '詳細を表示';
+		    }
+		  }
+		</script>
+
+</body>
+</html>
